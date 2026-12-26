@@ -1,11 +1,15 @@
 import { ARTICLES, DEVICES, TRUST_PAGES } from '../data/catalog';
 import type { AppView, DeviceCategory, DiscoveryIntent } from '../types/ahadex';
+import { parseEditorialDateToIso } from './dates';
 import { CANONICAL_ORIGIN, getCanonicalUrl } from './routes';
+
+const BRAND_LOGO_URL = `${CANONICAL_ORIGIN}/assets/aistudio/hridoyvi_695400c0.png`;
 
 export interface PageSeoMetadata {
   title: string;
   description: string;
-  canonicalUrl: string;
+  canonicalUrl: string | null;
+  robots: 'index, follow' | 'noindex, nofollow';
   ogType: 'website' | 'article';
   ogImage: string;
   schemas: Record<string, unknown>[];
@@ -85,7 +89,20 @@ function absoluteAssetUrl(src: string): string {
 }
 
 export function buildPageSeo(view: AppView): PageSeoMetadata {
-  const canonicalUrl = getCanonicalUrl(view);
+  if (view.type === 'not-found') {
+    return {
+      title: 'Page Not Found (404) | AHADEX',
+      description:
+        'The page you requested could not be found on AHADEX. Browse buying guides, device comparisons, or the Smart Buyer Engine.',
+      canonicalUrl: null,
+      robots: 'noindex, nofollow',
+      ogType: 'website',
+      ogImage: absoluteAssetUrl(DEVICES[0].image),
+      schemas: [],
+    };
+  }
+
+  const canonicalUrl = getCanonicalUrl(view)!;
 
   if (view.type === 'home') {
     const title = 'AHADEX — Discover Better Technology. Make Smarter Decisions.';
@@ -96,6 +113,7 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
       title,
       description,
       canonicalUrl,
+      robots: 'index, follow',
       ogType: 'website',
       ogImage: absoluteAssetUrl(DEVICES[0].image),
       schemas: [
@@ -104,6 +122,7 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
           '@type': 'Organization',
           name: 'AHADEX',
           url: `${CANONICAL_ORIGIN}/`,
+          logo: BRAND_LOGO_URL,
           description:
             'Independent Technology Discovery & Buying Guide Platform focused on smartphones, laptops, tablets, and transparent hardware comparisons.',
         },
@@ -120,9 +139,14 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
   }
 
   if (view.type === 'article') {
-    const article = ARTICLES.find((a) => a.slug === view.slug) ?? ARTICLES[0];
+    const article = ARTICLES.find((a) => a.slug === view.slug);
+    if (!article) {
+      return buildPageSeo({ type: 'not-found', requestedPath: `/guides/${view.slug}/` });
+    }
     const title = `${article.shortTitle} | AHADEX`;
     const description = clampDescription(article.summary);
+    const datePublished = parseEditorialDateToIso(article.publishedDate);
+    const dateModified = parseEditorialDateToIso(article.updatedDate);
     const schemas: Record<string, unknown>[] = [
       {
         '@context': 'https://schema.org',
@@ -130,17 +154,27 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
         headline: article.title,
         description,
         image: absoluteAssetUrl(article.heroImage),
-        datePublished: '2026-12-01',
-        dateModified: '2026-12-25',
-        mainEntityOfPage: canonicalUrl,
+        datePublished,
+        dateModified,
+        articleSection: article.category,
+        inLanguage: 'en',
+        mainEntityOfPage: {
+          '@type': 'WebPage',
+          '@id': canonicalUrl,
+        },
         author: {
           '@type': 'Person',
           name: article.author,
+          jobTitle: article.authorRole,
         },
         publisher: {
           '@type': 'Organization',
           name: 'AHADEX',
           url: `${CANONICAL_ORIGIN}/`,
+          logo: {
+            '@type': 'ImageObject',
+            url: BRAND_LOGO_URL,
+          },
         },
       },
       {
@@ -164,7 +198,7 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
       },
     ];
 
-    if (article.faqs && article.faqs.length > 0) {
+    if (article.faqs.length > 0) {
       schemas.push({
         '@context': 'https://schema.org',
         '@type': 'FAQPage',
@@ -183,6 +217,7 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
       title,
       description,
       canonicalUrl,
+      robots: 'index, follow',
       ogType: 'article',
       ogImage: absoluteAssetUrl(article.heroImage),
       schemas,
@@ -195,6 +230,7 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
       title: info.title,
       description: clampDescription(info.description),
       canonicalUrl,
+      robots: 'index, follow',
       ogType: 'website',
       ogImage: absoluteAssetUrl(DEVICES[0].image),
       schemas: [
@@ -226,6 +262,7 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
       title,
       description,
       canonicalUrl,
+      robots: 'index, follow',
       ogType: 'website',
       ogImage: absoluteAssetUrl(DEVICES[1].image),
       schemas: [
@@ -259,6 +296,7 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
       title,
       description,
       canonicalUrl,
+      robots: 'index, follow',
       ogType: 'website',
       ogImage: absoluteAssetUrl(DEVICES[2].image),
       schemas: [
@@ -305,6 +343,7 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
     title,
     description,
     canonicalUrl,
+    robots: 'index, follow',
     ogType: 'website',
     ogImage: absoluteAssetUrl(DEVICES[0].image),
     schemas: [
@@ -314,6 +353,7 @@ export function buildPageSeo(view: AppView): PageSeoMetadata {
         name: trust.title,
         url: canonicalUrl,
         description,
+        dateModified: parseEditorialDateToIso(trust.updated),
         isPartOf: {
           '@type': 'WebSite',
           name: 'AHADEX',
@@ -346,22 +386,30 @@ export function applyClientSeo(seo: PageSeoMetadata): void {
   if (typeof document === 'undefined') return;
   document.title = seo.title;
   upsertMeta('name', 'description', seo.description);
+  upsertMeta('name', 'robots', seo.robots);
   upsertMeta('property', 'og:title', seo.title);
   upsertMeta('property', 'og:description', seo.description);
   upsertMeta('property', 'og:type', seo.ogType);
-  upsertMeta('property', 'og:url', seo.canonicalUrl);
   upsertMeta('property', 'og:image', seo.ogImage);
   upsertMeta('name', 'twitter:title', seo.title);
   upsertMeta('name', 'twitter:description', seo.description);
   upsertMeta('name', 'twitter:image', seo.ogImage);
 
+  const existingOgUrl = document.querySelector('meta[property="og:url"]');
   let canonical = document.querySelector('link[rel="canonical"]');
-  if (!canonical) {
-    canonical = document.createElement('link');
-    canonical.setAttribute('rel', 'canonical');
-    document.head.appendChild(canonical);
+
+  if (seo.canonicalUrl) {
+    upsertMeta('property', 'og:url', seo.canonicalUrl);
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', seo.canonicalUrl);
+  } else {
+    existingOgUrl?.remove();
+    canonical?.remove();
   }
-  canonical.setAttribute('href', seo.canonicalUrl);
 
   document.querySelectorAll('script[data-ahadex-schema="true"]').forEach((n) => n.remove());
   for (const schema of seo.schemas) {

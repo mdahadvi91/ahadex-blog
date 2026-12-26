@@ -202,6 +202,12 @@ test('searchCatalog filters devices and articles case-insensitively', () => {
       heroCaption: 'Caption',
       isFeatured: true,
       relatedSlugs: [],
+      toc: [],
+      quickVerdicts: [],
+      spotlights: [],
+      buyingAdvice: [],
+      keyTakeaways: [],
+      faqs: [],
     },
   ];
   const res = searchCatalog('gaming', [mockGamingPhone, mockCameraPhone], articles);

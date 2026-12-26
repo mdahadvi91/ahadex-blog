@@ -10,6 +10,7 @@ import { ARTICLES, DEVICES, HARDWARE_HOTSPOTS, IMAGES } from '../data/catalog';
 import { computeCategoryScores } from '../utils/scoring';
 import type { AppView, Article } from '../types/ahadex';
 import { SafeImage } from './SafeImage';
+import { NotFoundView } from './NotFoundView';
 import { useLanguage } from '../i18n/LanguageContext';
 
 const SmartphoneScene3D = lazy(() =>
@@ -23,14 +24,17 @@ interface ArticleViewProps {
 
 export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
   const { t } = useLanguage();
-  const article: Article =
-    ARTICLES.find((a) => a.slug === slug) ?? ARTICLES[0];
-  const primaryTemplate = ARTICLES[0];
+  const article = ARTICLES.find((a) => a.slug === slug);
 
   const [progress, setProgress] = useState(0);
   const [selectedHotspotId, setSelectedHotspotId] = useState<string>('vapor-chamber');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [activeExplorerTab, setActiveExplorerTab] = useState<'3d' | 'macro'>('3d');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -47,12 +51,21 @@ export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
     return () => window.removeEventListener('scroll', onScroll);
   }, [slug]);
 
-  const toc = article.toc ?? primaryTemplate.toc ?? [];
-  const quickVerdicts = article.quickVerdicts ?? primaryTemplate.quickVerdicts ?? [];
-  const spotlights = article.spotlights ?? primaryTemplate.spotlights ?? [];
-  const buyingAdvice = article.buyingAdvice ?? primaryTemplate.buyingAdvice ?? [];
-  const faqs = article.faqs ?? primaryTemplate.faqs ?? [];
-  const keyTakeaways = article.keyTakeaways ?? primaryTemplate.keyTakeaways ?? [];
+  if (!article) {
+    return (
+      <NotFoundView
+        requestedPath={`/guides/${slug}/`}
+        onNavigate={onNavigate}
+      />
+    );
+  }
+
+  const toc = article.toc;
+  const quickVerdicts = article.quickVerdicts;
+  const spotlights = article.spotlights;
+  const buyingAdvice = article.buyingAdvice;
+  const faqs = article.faqs;
+  const keyTakeaways = article.keyTakeaways;
 
   const relatedArticles = article.relatedSlugs
     .map((s) => ARTICLES.find((a) => a.slug === s))
@@ -62,15 +75,31 @@ export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
   const selectedHotspot =
     HARDWARE_HOTSPOTS.find((h) => h.id === selectedHotspotId) ?? HARDWARE_HOTSPOTS[0];
 
-  const benchmarkDevices = [
-    DEVICES.find((d) => d.id === 'poco-x7-pro')!,
-    DEVICES.find((d) => d.id === 'iqoo-z9-turbo')!,
-    DEVICES.find((d) => d.id === 'oneplus-nord-4')!,
-  ];
+  const spotlightDevices = spotlights
+    .map((spot) => DEVICES.find((d) => d.id === spot.deviceId))
+    .filter((d): d is NonNullable<typeof d> => Boolean(d));
+  const benchmarkDevices = spotlightDevices.filter(
+    (dev, idx, arr) => arr.findIndex((x) => x.id === dev.id) === idx
+  );
+
+  const primaryIndexMeta =
+    article.intent === 'photography'
+      ? { label: 'Camera Index', pick: (s: ReturnType<typeof computeCategoryScores>) => s.cameraScore }
+      : article.intent === 'battery'
+        ? { label: 'Battery Index', pick: (s: ReturnType<typeof computeCategoryScores>) => s.batteryScore }
+        : article.intent === 'value'
+          ? { label: 'Value Index', pick: (s: ReturnType<typeof computeCategoryScores>) => s.valueScore }
+          : { label: 'Gaming Index', pick: (s: ReturnType<typeof computeCategoryScores>) => s.gamingScore };
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleNavLink = (e: React.MouseEvent<HTMLAnchorElement>, view: AppView) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(view);
   };
 
   return (
@@ -98,13 +127,13 @@ export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
         </button>
 
         <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <button type="button" onClick={() => onNavigate({ type: 'home' })} className="hover:text-blue-600 dark:hover:text-blue-400">
+          <a href="/" onClick={(e) => handleNavLink(e, { type: 'home' })} className="hover:text-blue-600 dark:hover:text-blue-400">
             Home
-          </button>
+          </a>
           <span aria-hidden="true">/</span>
-          <button type="button" onClick={() => onNavigate({ type: 'category', filter: 'guides' })} className="hover:text-blue-600 dark:hover:text-blue-400">
+          <a href="/category/guides/" onClick={(e) => handleNavLink(e, { type: 'category', filter: 'guides' })} className="hover:text-blue-600 dark:hover:text-blue-400">
             {article.category}
-          </button>
+          </a>
           <span aria-hidden="true">/</span>
           <span className="text-slate-700 dark:text-slate-300">{article.shortTitle}</span>
         </nav>
@@ -260,13 +289,14 @@ export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
                       <div className="flex flex-wrap gap-3 pt-1">
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            const peer = benchmarkDevices.find((b) => b.id !== dev.id) ?? DEVICES.find((b) => b.id !== dev.id)!;
                             onNavigate({
                               type: 'compare',
                               leftId: dev.id,
-                              rightId: dev.id === 'poco-x7-pro' ? 'oneplus-nord-4' : 'poco-x7-pro',
-                            })
-                          }
+                              rightId: peer.id,
+                            });
+                          }}
                           className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 transition-colors"
                         >
                           <Scale className="h-3.5 w-3.5" />
@@ -300,8 +330,8 @@ export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
                       <dd className="mt-0.5 font-medium text-slate-900 dark:text-slate-100">{dev.specs.battery} · {dev.specs.charging}</dd>
                     </div>
                     <div>
-                      <dt className="text-slate-500 dark:text-slate-400">Gaming Index</dt>
-                      <dd className="mt-0.5 font-mono font-semibold text-blue-600 dark:text-cyan-400 tabular-nums">{scores.gamingScore}/100</dd>
+                      <dt className="text-slate-500 dark:text-slate-400">{primaryIndexMeta.label}</dt>
+                      <dd className="mt-0.5 font-mono font-semibold text-blue-600 dark:text-cyan-400 tabular-nums">{primaryIndexMeta.pick(scores)}/100</dd>
                     </div>
                   </dl>
 
@@ -393,7 +423,7 @@ export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
               </div>
             </div>
 
-            {activeExplorerTab === '3d' ? (
+            {activeExplorerTab === '3d' && mounted ? (
               <Suspense
                 fallback={
                   <SafeImage
@@ -476,10 +506,10 @@ export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
 
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               {[
-                { label: 'Public AnTuTu Reference Score', max: 1800000, get: (d: typeof DEVICES[0]) => d.metrics.antutuPublicEstimate, fmt: (v: number) => `${(v / 1000000).toFixed(2)}M` },
+                { label: 'Public AnTuTu Reference Score', max: Math.max(1800000, ...benchmarkDevices.map((d) => d.metrics.antutuPublicEstimate)), get: (d: typeof DEVICES[0]) => d.metrics.antutuPublicEstimate, fmt: (v: number) => `${(v / 1000000).toFixed(2)}M` },
                 { label: 'Sustained Thermal Stability (%)', max: 100, get: (d: typeof DEVICES[0]) => d.metrics.thermalStabilityPct, fmt: (v: number) => `${v}%` },
-                { label: 'Battery Capacity (mAh)', max: 6500, get: (d: typeof DEVICES[0]) => d.metrics.batteryCapacityMah, fmt: (v: number) => `${v} mAh` },
-                { label: 'Peak Wired Charging (Watts)', max: 120, get: (d: typeof DEVICES[0]) => d.metrics.chargingWatts, fmt: (v: number) => `${v}W` },
+                { label: 'Battery Capacity (mAh)', max: Math.max(6500, ...benchmarkDevices.map((d) => d.metrics.batteryCapacityMah)), get: (d: typeof DEVICES[0]) => d.metrics.batteryCapacityMah, fmt: (v: number) => `${v} mAh` },
+                { label: 'Peak Wired Charging (Watts)', max: Math.max(120, ...benchmarkDevices.map((d) => d.metrics.chargingWatts)), get: (d: typeof DEVICES[0]) => d.metrics.chargingWatts, fmt: (v: number) => `${v}W` },
               ].map((chart) => (
                 <div
                   key={chart.label}
@@ -552,10 +582,10 @@ export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
             </h2>
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
               {relatedArticles.map((rel) => (
-                <button
+                <a
                   key={rel.slug}
-                  type="button"
-                  onClick={() => onNavigate({ type: 'article', slug: rel.slug })}
+                  href={`/guides/${encodeURIComponent(rel.slug)}/`}
+                  onClick={(e) => handleNavLink(e, { type: 'article', slug: rel.slug })}
                   className="group flex items-start gap-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0D1628] p-4 text-left hover:border-blue-500/60 transition-colors"
                 >
                   <div className="h-20 w-24 shrink-0 overflow-hidden rounded-lg bg-slate-900">
@@ -576,7 +606,7 @@ export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
                       {t.article.readGuide} <ArrowRight className="h-3 w-3" />
                     </span>
                   </div>
-                </button>
+                </a>
               ))}
             </div>
           </section>

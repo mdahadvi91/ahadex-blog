@@ -14,24 +14,31 @@ const LanguageContext = createContext<LanguageContextValue>({
 });
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Language>(() => {
+  // Always initialize to 'en' so SSR HTML and initial client hydration match exactly.
+  const [lang, setLangState] = useState<Language>('en');
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
     try {
       const saved = window.localStorage.getItem('ahadex-lang');
-      if (saved === 'en' || saved === 'bn' || saved === 'hi') return saved;
+      if (saved === 'bn' || saved === 'hi' || saved === 'en') {
+        setLangState(saved);
+      }
     } catch {
       // ignore storage errors
     }
-    return 'en';
-  });
+  }, []);
 
   useEffect(() => {
+    if (!hydrated) return;
     document.documentElement.lang = lang;
     try {
       window.localStorage.setItem('ahadex-lang', lang);
     } catch {
       // ignore storage errors
     }
-  }, [lang]);
+  }, [lang, hydrated]);
 
   return (
     <LanguageContext.Provider

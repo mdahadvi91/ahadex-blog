@@ -7,7 +7,8 @@ export type AppView =
   | { type: 'compare'; leftId?: string; rightId?: string }
   | { type: 'buyer-engine' }
   | { type: 'category'; filter: 'all' | DeviceCategory | DiscoveryIntent | 'guides' }
-  | { type: 'trust'; page: TrustPageId };
+  | { type: 'trust'; page: TrustPageId }
+  | { type: 'not-found'; requestedPath: string };
 
 export type TrustPageId =
   | 'about'
@@ -143,12 +144,12 @@ export interface Article {
   heroImageAlt: string;
   heroCaption: string;
   isFeatured: boolean;
-  toc?: { id: string; label: string }[];
-  quickVerdicts?: { label: string; deviceId: string; reason: string }[];
-  spotlights?: ArticleDeviceSpotlight[];
-  buyingAdvice?: { profile: string; deviceId: string; reason: string }[];
-  keyTakeaways?: string[];
-  faqs?: ArticleFaq[];
+  toc: { id: string; label: string }[];
+  quickVerdicts: { label: string; deviceId: string; reason: string }[];
+  spotlights: ArticleDeviceSpotlight[];
+  buyingAdvice: { profile: string; deviceId: string; reason: string }[];
+  keyTakeaways: string[];
+  faqs: ArticleFaq[];
   relatedSlugs: string[];
 }
 
