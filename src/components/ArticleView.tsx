@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,8 +10,11 @@ import { ARTICLES, DEVICES, HARDWARE_HOTSPOTS, IMAGES } from '../data/catalog';
 import { computeCategoryScores } from '../utils/scoring';
 import type { AppView, Article } from '../types/ahadex';
 import { SafeImage } from './SafeImage';
-import { SmartphoneScene3D } from './SmartphoneScene3D';
 import { useLanguage } from '../i18n/LanguageContext';
+
+const SmartphoneScene3D = lazy(() =>
+  import('./SmartphoneScene3D').then((m) => ({ default: m.SmartphoneScene3D }))
+);
 
 interface ArticleViewProps {
   slug: string;
@@ -391,16 +394,27 @@ export function ArticleView({ slug, onNavigate }: ArticleViewProps) {
             </div>
 
             {activeExplorerTab === '3d' ? (
-              <SmartphoneScene3D
-                mode="explorer"
-                initialView="internals"
-                hotspots={HARDWARE_HOTSPOTS}
-                selectedHotspotId={selectedHotspotId}
-                onSelectHotspot={setSelectedHotspotId}
-                fallbackImage={IMAGES.coolingMacro}
-                fallbackAlt="Macro engineering photograph of real smartphone copper vapor chamber and PCB motherboard"
-                heightClass="h-[440px] sm:h-[500px]"
-              />
+              <Suspense
+                fallback={
+                  <SafeImage
+                    src={IMAGES.coolingMacro}
+                    alt="Macro engineering photograph of real smartphone copper vapor chamber and PCB motherboard"
+                    aspectClass="aspect-[16/9]"
+                    caption="Loading interactive 3D hardware viewer…"
+                  />
+                }
+              >
+                <SmartphoneScene3D
+                  mode="explorer"
+                  initialView="internals"
+                  hotspots={HARDWARE_HOTSPOTS}
+                  selectedHotspotId={selectedHotspotId}
+                  onSelectHotspot={setSelectedHotspotId}
+                  fallbackImage={IMAGES.coolingMacro}
+                  fallbackAlt="Macro engineering photograph of real smartphone copper vapor chamber and PCB motherboard"
+                  heightClass="h-[440px] sm:h-[500px]"
+                />
+              </Suspense>
             ) : (
               <SafeImage
                 src={IMAGES.coolingMacro}

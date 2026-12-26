@@ -4,6 +4,7 @@ import { LANGUAGE_OPTIONS, type Language } from '../i18n/translations';
 import { useLanguage } from '../i18n/LanguageContext';
 import type { AppView } from '../types/ahadex';
 import { AhadexLogo } from './AhadexLogo';
+import { viewToPath } from '../utils/routes';
 
 interface HeaderProps {
   currentView: AppView;
@@ -65,6 +66,12 @@ export function Header({
     setMobileOpen(false);
   };
 
+  const handleAnchorClick = (e: React.MouseEvent<HTMLAnchorElement>, view: AppView) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    handleNav(view);
+  };
+
   const handleSelectLang = (next: Language) => {
     setLang(next);
     setLangOpen(false);
@@ -77,15 +84,15 @@ export function Header({
     <header className="sticky top-0 z-40 h-16 w-full border-b border-slate-200/80 bg-white/95 dark:border-slate-800/80 dark:bg-[#060B16]/95 backdrop-blur-md">
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:gap-6 lg:px-8">
         {/* Zone 1: Brand Emblem + Wordmark */}
-        <button
-          type="button"
-          onClick={() => handleNav({ type: 'home' })}
+        <a
+          href="/"
+          onClick={(e) => handleAnchorClick(e, { type: 'home' })}
           className="flex items-center gap-2.5 font-display text-lg font-bold tracking-[0.14em] text-slate-900 dark:text-white whitespace-nowrap shrink-0 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
           aria-label="AHADEX Home"
         >
           <AhadexLogo theme={theme} size={30} />
           <span>AHADEX</span>
-        </button>
+        </a>
 
         {/* Zone 2: Clean single-line text navigation */}
         <nav
@@ -95,10 +102,11 @@ export function Header({
           {navItems.map((item) => {
             const active = isActive(item.view);
             return (
-              <button
+              <a
                 key={item.label}
-                type="button"
-                onClick={() => handleNav(item.view)}
+                href={viewToPath(item.view)}
+                onClick={(e) => handleAnchorClick(e, item.view)}
+                aria-current={active ? 'page' : undefined}
                 className={`relative py-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors ${
                   active
                     ? 'text-blue-600 dark:text-blue-400'
@@ -112,7 +120,7 @@ export function Header({
                     className="absolute inset-x-0 -bottom-[21px] h-[2px] bg-blue-600 dark:bg-blue-400"
                   />
                 ) : null}
-              </button>
+              </a>
             );
           })}
         </nav>
@@ -210,10 +218,11 @@ export function Header({
         >
           <div className="flex flex-col gap-1">
             {navItems.map((item) => (
-              <button
+              <a
                 key={item.label}
-                type="button"
-                onClick={() => handleNav(item.view)}
+                href={viewToPath(item.view)}
+                onClick={(e) => handleAnchorClick(e, item.view)}
+                aria-current={isActive(item.view) ? 'page' : undefined}
                 className={`w-full rounded-md px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                   isActive(item.view)
                     ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
@@ -221,7 +230,7 @@ export function Header({
                 }`}
               >
                 {item.label}
-              </button>
+              </a>
             ))}
           </div>
         </nav>

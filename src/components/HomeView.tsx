@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   BatteryCharging,
@@ -13,8 +13,11 @@ import { ARTICLES, DEVICES, EXPLAINER_TOPICS, IMAGES } from '../data/catalog';
 import { buildComparisonRows, computeCategoryScores } from '../utils/scoring';
 import type { AppView, DiscoveryIntent } from '../types/ahadex';
 import { SafeImage } from './SafeImage';
-import { SmartphoneScene3D } from './SmartphoneScene3D';
 import { useLanguage } from '../i18n/LanguageContext';
+
+const SmartphoneScene3D = lazy(() =>
+  import('./SmartphoneScene3D').then((m) => ({ default: m.SmartphoneScene3D }))
+);
 
 interface HomeViewProps {
   onNavigate: (view: AppView) => void;
@@ -104,6 +107,16 @@ export function HomeView({ onNavigate }: HomeViewProps) {
   const [consent, setConsent] = useState(false);
   const [subError, setSubError] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [show3D, setShow3D] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 640px)');
+    const sync = () => setShow3D(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   const featuredArticle = ARTICLES[0];
   const secondaryArticles = ARTICLES.slice(1, 5);
@@ -175,18 +188,28 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           </div>
 
           <div className="lg:col-span-6">
-            {/* Desktop interactive 3D showcase; lightweight studio photography on small screens */}
-            <div className="hidden sm:block">
-              <SmartphoneScene3D
-                mode="hero"
-                initialView="hero"
-                finishHex="#1b2230"
-                fallbackImage={IMAGES.heroGaming}
-                fallbackAlt="Studio photograph of two dark graphite flagship-inspired smartphones"
-                heightClass="h-[460px] lg:h-[520px]"
-              />
-            </div>
-            <div className="block sm:hidden">
+            {/* Desktop interactive 3D showcase loaded lazily; mobile serves lightweight studio photography */}
+            {show3D ? (
+              <Suspense
+                fallback={
+                  <SafeImage
+                    src={IMAGES.heroGaming}
+                    alt="Studio photograph of two dark graphite flagship-inspired smartphones"
+                    aspectClass="aspect-[4/3]"
+                    priority
+                  />
+                }
+              >
+                <SmartphoneScene3D
+                  mode="hero"
+                  initialView="hero"
+                  finishHex="#1b2230"
+                  fallbackImage={IMAGES.heroGaming}
+                  fallbackAlt="Studio photograph of two dark graphite flagship-inspired smartphones"
+                  heightClass="h-[460px] lg:h-[520px]"
+                />
+              </Suspense>
+            ) : (
               <SafeImage
                 src={IMAGES.heroGaming}
                 alt="Photorealistic studio photograph of modern dark graphite smartphones on natural basalt slate"
@@ -194,7 +217,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 priority
                 caption={t.hero.mobileCaption}
               />
-            </div>
+            )}
           </div>
         </div>
       </section>

@@ -1,5 +1,6 @@
 import { useLanguage } from '../i18n/LanguageContext';
 import type { AppView, TrustPageId } from '../types/ahadex';
+import { viewToPath } from '../utils/routes';
 import { AhadexLogo } from './AhadexLogo';
 
 interface FooterProps {
@@ -9,6 +10,12 @@ interface FooterProps {
 
 export function Footer({ theme, onNavigate }: FooterProps) {
   const { t } = useLanguage();
+
+  const handleLink = (e: React.MouseEvent<HTMLAnchorElement>, view: AppView) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(view);
+  };
 
   const trustLinks: { label: string; page: TrustPageId }[] = [
     { label: t.footer.about, page: 'about' },
@@ -29,104 +36,130 @@ export function Footer({ theme, onNavigate }: FooterProps) {
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-4 space-y-4">
-            <button
-              type="button"
-              onClick={() => onNavigate({ type: 'home' })}
-              className="flex items-center gap-2.5 font-display text-lg font-bold tracking-[0.14em] text-slate-900 dark:text-white"
+            <a
+              href="/"
+              onClick={(e) => handleLink(e, { type: 'home' })}
+              className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-[0.14em] text-slate-900 dark:text-white"
             >
               <AhadexLogo theme={theme} size={28} />
               <span>AHADEX</span>
-            </button>
+            </a>
             <p className="max-w-xs text-sm leading-relaxed text-slate-600 dark:text-slate-400">
               {t.footer.tagline}
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {t.footer.domainNote}
             </p>
           </div>
 
           <div className="md:col-span-2 space-y-3">
-            <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-200">
+            <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-200">
               {t.footer.explore}
-            </h3>
+            </h2>
             <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
               <li>
-                <button type="button" onClick={() => onNavigate({ type: 'category', filter: 'smartphone' })} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <a
+                  href="/category/smartphone/"
+                  onClick={(e) => handleLink(e, { type: 'category', filter: 'smartphone' })}
+                  className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                >
                   {t.nav.smartphones}
-                </button>
+                </a>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ type: 'category', filter: 'laptop' })} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <a
+                  href="/category/laptop/"
+                  onClick={(e) => handleLink(e, { type: 'category', filter: 'laptop' })}
+                  className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                >
                   {t.nav.laptops}
-                </button>
+                </a>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ type: 'category', filter: 'tablet' })} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <a
+                  href="/category/tablet/"
+                  onClick={(e) => handleLink(e, { type: 'category', filter: 'tablet' })}
+                  className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                >
                   {t.nav.tablets}
-                </button>
+                </a>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ type: 'compare' })} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <a
+                  href="/compare/"
+                  onClick={(e) => handleLink(e, { type: 'compare' })}
+                  className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                >
                   {t.nav.comparisons}
-                </button>
+                </a>
               </li>
               <li>
-                <button type="button" onClick={() => onNavigate({ type: 'buyer-engine' })} className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
+                <a
+                  href="/buyer-engine/"
+                  onClick={(e) => handleLink(e, { type: 'buyer-engine' })}
+                  className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                >
                   {t.footer.smartBuyer}
-                </button>
+                </a>
               </li>
             </ul>
           </div>
 
           <div className="md:col-span-3 space-y-3">
-            <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-200">
+            <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-200">
               {t.footer.editorial}
-            </h3>
+            </h2>
             <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
-              {trustLinks.map((item) => (
-                <li key={item.page}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate({ type: 'trust', page: item.page })}
-                    className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              ))}
+              {trustLinks.map((item) => {
+                const view: AppView = { type: 'trust', page: item.page };
+                return (
+                  <li key={item.page}>
+                    <a
+                      href={viewToPath(view)}
+                      onClick={(e) => handleLink(e, view)}
+                      className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
           <div className="md:col-span-3 space-y-3">
-            <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-200">
+            <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-200">
               {t.footer.legal}
-            </h3>
+            </h2>
             <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
-              {legalLinks.map((item) => (
-                <li key={item.page}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate({ type: 'trust', page: item.page })}
-                    className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
-                  >
-                    {item.label}
-                  </button>
-                </li>
-              ))}
+              {legalLinks.map((item) => {
+                const view: AppView = { type: 'trust', page: item.page };
+                return (
+                  <li key={item.page}>
+                    <a
+                      href={viewToPath(view)}
+                      onClick={(e) => handleLink(e, view)}
+                      className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                    >
+                      {item.label}
+                    </a>
+                  </li>
+                );
+              })}
               <li>
-                <button
-                  type="button"
-                  onClick={() => onNavigate({ type: 'category', filter: 'guides' })}
+                <a
+                  href="/category/guides/"
+                  onClick={(e) => handleLink(e, { type: 'category', filter: 'guides' })}
                   className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
                 >
                   {t.footer.directory}
-                </button>
+                </a>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-slate-200 pt-6 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-12 flex flex-col gap-3 border-t border-slate-200 pt-6 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
           <p>{t.footer.copyright}</p>
           <p>{t.footer.separationNote}</p>
         </div>
